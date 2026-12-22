@@ -37,14 +37,14 @@ export class Pawn extends PromotablePiece {
         // Diagonal captures
         if (x > 0 && y + forward >= 0 && y + forward < board.sizeY) {
             const diagLeft = board.pieces[x - 1][y + forward];
-            if (diagLeft && diagLeft.color !== this.color) {
+            if (diagLeft && (diagLeft.color !== this.color || this.allowFriendlyCapture)) {
                 moves.push([x - 1, y + forward]);
             }
         }
 
         if (x < board.sizeX - 1 && y + forward >= 0 && y + forward < board.sizeY) {
             const diagRight = board.pieces[x + 1][y + forward];
-            if (diagRight && diagRight.color !== this.color) {
+            if (diagRight && (diagRight.color !== this.color || this.allowFriendlyCapture)) {
                 moves.push([x + 1, y + forward]);
             }
         }

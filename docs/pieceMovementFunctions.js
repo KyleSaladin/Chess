@@ -41,15 +41,13 @@ export function getSlideMoves(piece, board, directions, slideDistance = -1, canJ
 
             // Handle blocked square
             if (targetPiece != null && !canJump) {
-                // Can capture enemy piece
-                if (targetPiece.color !== piece.color) {
+                if (targetPiece.color !== piece.color || piece.allowFriendlyCapture) {
                     moves.push([x, y]);
                 }
                 break;
             }
 
-            // Add move if empty or enemy piece (for jumping pieces)
-            if (targetPiece == null || targetPiece.color !== piece.color) {
+            if (targetPiece == null || targetPiece.color !== piece.color || piece.allowFriendlyCapture) {
                 moves.push([x, y]);
             }
 

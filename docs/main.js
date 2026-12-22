@@ -1,6 +1,7 @@
 ﻿import { DefaultChess } from './defaultChess.js';
 import { PowChess } from './powChess.js';
 import { ShogiGame } from './shogi.js';
+import { OpponentControlChess } from './opponentControlChess.js';
 import { RandomAI } from './RandomAI.js';
 import { io } from "https://cdn.socket.io/4.5.4/socket.io.esm.min.js";
 
@@ -27,20 +28,17 @@ document.querySelector(".variant-text").dataset.variant = "Chess";
 
 selectedVariant.addEventListener("click", () => {
     const isOpen = variantList.classList.contains("open");
-    if (isOpen) {
-        variantList.classList.remove("open");
-        variantArrow.textContent = "▶"; // arrow right
-    } else {
-        variantList.classList.add("open");
-        variantArrow.textContent = "▼"; // arrow down
-    }
+    variantList.classList.toggle("open", !isOpen);
+    variantArrow.classList.toggle("open", !isOpen);
+    selectedVariant.setAttribute("aria-expanded", String(!isOpen));
 });
 
 const colorPanelWrapper = document.getElementById("ColorPanelWrapper");
 const colorToggle = document.getElementById("ColorToggle");
 
 colorToggle.addEventListener("click", () => {
-    colorPanelWrapper.classList.toggle("collapsed");
+    const isCollapsed = colorPanelWrapper.classList.toggle("collapsed");
+    colorToggle.setAttribute("aria-expanded", String(!isCollapsed));
 });
 
 variantList.querySelectorAll("li").forEach(item => {
@@ -49,7 +47,8 @@ variantList.querySelectorAll("li").forEach(item => {
     variantTextEl.textContent = item.textContent;
     variantTextEl.dataset.variant = item.dataset.variant;
     variantList.classList.remove("open");
-    variantArrow.textContent = "▶"; // reset arrow right
+    variantArrow.classList.remove("open");
+    selectedVariant.setAttribute("aria-expanded", "false");
   });
 });
 
@@ -324,6 +323,17 @@ function setChessVariant() {
         // Initialize the chess board
         myBoard = new ShogiGame(offsetX, offsetY, tileSize);
         document.getElementById("VariantLabel").textContent += "Shogi";
+    } else if (variant.startsWith("CannibalChess") || variant.startsWith("NopeChess")) {
+        const tileSize = Math.min(displayWidth, displayHeight) / 8;
+        const boardWidth = tileSize * 8;
+        const boardHeight = tileSize * 8;
+        const offsetX = (displayWidth - boardWidth) / 2;
+        const offsetY = (displayHeight - boardHeight) / 2;
+        const mode = variant.startsWith("CannibalChess") ? "cannibal" : "nope";
+        const moveLimit = variant.endsWith("3") ? 3 : 1;
+        const label = `${mode === "cannibal" ? "Cannibal" : "Nope"} Chess +${moveLimit}`;
+        myBoard = new OpponentControlChess(offsetX, offsetY, tileSize, mode, moveLimit, variant);
+        document.getElementById("VariantLabel").textContent += label;
     } else {
         const variantTextEl = document.querySelector(".variant-text");
         variantTextEl.textContent = "Variant Unavailable";

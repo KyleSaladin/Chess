@@ -102,6 +102,7 @@ export class ChessLikeGame extends Board {
                 }
             }
         }
+
         console.log("Checkmate detected for " + currentPlayerColor);
         const king = currentPlayerColor === "white" ? this.whiteKing : this.blackKing;
         if (king && king.isInCheck(this, previousMove)) {
@@ -150,7 +151,6 @@ export class ChessLikeGame extends Board {
         const piece = this.pieces[x][y];
         if (!piece) return [];
 
-        // Check if it's this piece's turn and if client can move it
         const isWhiteTurn = this.turn === 1;
         const isBlackTurn = this.turn === -1;
         const canMoveWhite = desiredColor === "white" || desiredColor === "both";
@@ -182,7 +182,6 @@ export class ChessLikeGame extends Board {
         }
 
         const beforePieceSet = this._snapshotPieceSet();
-
         const moveCompletion = piece.move(tX, tY, this.pieces, previousMove);
         this.turn *= -1;
         this.previousMove = [fX, fY, tX, tY, piece.type];
@@ -211,7 +210,6 @@ export class ChessLikeGame extends Board {
         if (!piece) return;
 
         const beforePieceSet = this._snapshotPieceSet();
-
         const moveCompletion = piece.move(toX, toY, this.pieces, move[1]);
         this.turn *= -1;
         this.previousMove = [fromX, fromY, toX, toY, piece.type];

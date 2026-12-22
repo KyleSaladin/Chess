@@ -13,39 +13,48 @@
 <body>
     <!-- Variant selection overlay -->
     <div id="variantOverlay">
-        <div class="room-box" id="il2gr">
-            <h1 id="ibuwk">Select Variant</h1>
+        <div class="room-box variant-box">
+        <div class="panel-eyebrow"><span class="brand-mark" aria-hidden="true">CV</span><span>CHESS VARIANTS <small>PLAYBOOK / 01</small></span></div>
+        <h1 id="ibuwk"><span class="heading-kicker">RULESET INDEX</span>Choose a <em>variant.</em></h1>
+        <p class="panel-intro">Familiar pieces. Unfamiliar permissions.</p>
 
             <!-- Variant dropdown -->
             <div class="variant-selector">
-                <div class="selected-variant" id="SelectedVariant">
+            <button type="button" class="selected-variant" id="SelectedVariant" aria-haspopup="listbox" aria-expanded="false">
                     <span class="variant-text">Chess</span>
-                    <span class="arrow" id="VariantArrow">▶</span>
-                </div>
-                <ul class="variant-list" id="VariantList">
-                    <li data-variant="Chess">Chess</li>
-                    <li data-variant="PowChess">Pow Chess</li>
-                    <li data-variant="Shogi">Shogi</li>
+                <span class="arrow" id="VariantArrow" aria-hidden="true"></span>
+            </button>
+            <ul class="variant-list" id="VariantList" role="listbox" aria-label="Chess variants">
+                <li data-variant="Chess" role="option" tabindex="0">Chess</li>
+                <li data-variant="PowChess" role="option" tabindex="0">Pow Chess</li>
+                <li data-variant="Shogi" role="option" tabindex="0">Shogi</li>
+                <li data-variant="CannibalChess1" role="option" tabindex="0">Cannibal Chess +1</li>
+                <li data-variant="CannibalChess3" role="option" tabindex="0">Cannibal Chess +3</li>
+                <li data-variant="NopeChess1" role="option" tabindex="0">Nope Chess +1</li>
+                <li data-variant="NopeChess3" role="option" tabindex="0">Nope Chess +3</li>
                     <!-- Add more variants -->
                 </ul>
             </div>
 
             <!-- Play button sits below dropdown -->
-            <button type="button" id="PlayButton">▶ Play</button>
+        <button type="button" id="PlayButton">Start a match</button>
+        <div class="panel-footnote"><span>07 RULESETS</span><span>LOCAL / ONLINE</span></div>
         </div>
     </div>
 
     <!-- Room selection overlay -->
     <div id="roomOverlay">
-        <div class="room-box" id="id43j">
-            <h1 id="VariantLabel"> </h1>
-            <button type="button" id="SinglePlayerButton">Single Player</button>
-            <div id="iuizt">- OR -</div>
-            <button type="button" id="AIButton">Against AI </button>
-            <div id="iuizt">- OR -</div>
-            <input type="text" id="JoinRoomInput" placeholder="Enter Room ID" />
-            <br id="ic93c" />
-            <button type="button" id="JoinRoomButton">Join Multiplayer</button>
+        <div class="room-box room-choice">
+            <div class="panel-eyebrow"><span class="brand-mark" aria-hidden="true">CV</span><span>CHESS VARIANTS <small>TABLE SETUP</small></span></div>
+            <h1 id="VariantLabel"></h1>
+            <p class="panel-intro">Choose how you want to play.</p>
+            <button type="button" id="SinglePlayerButton">Local play</button>
+            <div class="choice-divider"><span>OR PLAY THE COMPUTER</span></div>
+            <button type="button" id="AIButton">Play against AI</button>
+            <div class="choice-divider"><span>OR JOIN A ROOM</span></div>
+            <label class="field-label" for="JoinRoomInput">ROOM CODE</label>
+            <input type="text" id="JoinRoomInput" placeholder="Enter room code" />
+            <button type="button" id="JoinRoomButton">Join room</button>
         </div>
     </div>
 
@@ -83,7 +92,7 @@
 
     <!-- Color customization controls -->
     <div id="ColorPanelWrapper">
-        <div class="color-toggle" id="ColorToggle">◀</div>
+        <button type="button" class="color-toggle" id="ColorToggle" aria-label="Toggle board color settings" aria-expanded="true"></button>
 
         <div class="color-controls" id="ColorPanel">
             <div class="color-control">

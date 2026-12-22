@@ -28,7 +28,7 @@ export class PowChess extends ChessLikeGame {
             "-----------" +
             "-----------" +
             "-----u-----" +
-            "-----------" +
+            "-----U-----" +
             "-----------" +
             "-----------" +
             "POPOPPPOPOP" +
