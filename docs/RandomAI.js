@@ -6,6 +6,9 @@ export class RandomAI {
     }
 
     move(){
+        const currentColor = this.board.turn === 1 ? "white" : "black";
+        if (currentColor !== this.color) return;
+
         let moves = this.board.getAllMoves(this.color);
 
         if(moves.length == 0){
@@ -22,5 +25,6 @@ export class RandomAI {
         const moved = this.board.movePiece(fX, fY, tX, tY, previous);
         this.board.moves = [];
         console.log(moved);
+        if (moved && this.board.continuingCapture) this.move();
     }
 }

@@ -31,7 +31,7 @@ export class Piece {
         // Choose tint color based on piece color
         const tintColor = this.setAlpha(
             this.color === "white" ? lightColor : darkColor,
-            0.5
+            1
         );
 
         const dpr = window.devicePixelRatio || 1;
@@ -39,28 +39,37 @@ export class Piece {
         // Get actual sprite dimensions
         const spriteW = this.image.naturalWidth;
         const spriteH = this.image.naturalHeight;
+        const spriteKey = `${this.image.currentSrc || this.image.src}:${spriteW}:${spriteH}:${tileSize}:${dpr}:${tintColor}`;
+        let tintedSprite = this.tintedSprite;
 
-        // Offscreen canvas uses tileSize
-        const offCanvas = document.createElement("canvas");
-        offCanvas.width = tileSize * dpr;
-        offCanvas.height = tileSize * dpr;
-        const offCtx = offCanvas.getContext("2d");
+        if (!tintedSprite || this.tintedSpriteKey !== spriteKey) {
+            tintedSprite = document.createElement("canvas");
+            tintedSprite.width = tileSize * dpr;
+            tintedSprite.height = tileSize * dpr;
+            const offCtx = tintedSprite.getContext("2d");
 
-        offCtx.scale(dpr, dpr);
-        offCtx.imageSmoothingEnabled = false;
+            offCtx.scale(dpr, dpr);
+            offCtx.imageSmoothingEnabled = false;
+            offCtx.drawImage(
+                this.image,
+                0, 0, spriteW, spriteH,
+                0, 0, tileSize, tileSize
+            );
 
-        // Draw sprite scaled to tileSize
-        offCtx.drawImage(
-            this.image,
-            0, 0, spriteW, spriteH,   // source rect
-            0, 0, tileSize, tileSize  // destination rect
-        );
+            offCtx.fillStyle = tintColor;
+            offCtx.globalCompositeOperation = "multiply";
+            offCtx.fillRect(0, 0, tileSize, tileSize);
+            offCtx.globalCompositeOperation = "destination-in";
+            offCtx.drawImage(
+                this.image,
+                0, 0, spriteW, spriteH,
+                0, 0, tileSize, tileSize
+            );
+            offCtx.globalCompositeOperation = "source-over";
 
-        // Apply tint
-        offCtx.fillStyle = tintColor;
-        offCtx.globalCompositeOperation = "source-atop";
-        offCtx.fillRect(0, 0, tileSize, tileSize);
-        offCtx.globalCompositeOperation = "source-over";
+            this.tintedSprite = tintedSprite;
+            this.tintedSpriteKey = spriteKey;
+        }
 
         ctx.imageSmoothingEnabled = false;
 
@@ -106,7 +115,7 @@ export class Piece {
         ctx.shadowOffsetY = Math.max(2, tileSize * 0.035);
         ctx.translate(drawX + tileSize / 2, drawY + tileSize / 2);
         ctx.rotate(shakeRotation);
-        ctx.drawImage(offCanvas, -tileSize / 2, -tileSize / 2, tileSize, tileSize);
+        ctx.drawImage(tintedSprite, -tileSize / 2, -tileSize / 2, tileSize, tileSize);
         ctx.restore();
     }
 

@@ -2,6 +2,7 @@
 import { PowChess } from './powChess.js';
 import { ShogiGame } from './shogi.js';
 import { OpponentControlChess } from './opponentControlChess.js';
+import { Checkers, DoubleCheckers } from './checkers.js';
 import { RandomAI } from './RandomAI.js';
 import { playMoveSound, setSoundEnabled, unlockSound } from './soundEffects.js';
 import { io } from "https://cdn.socket.io/4.5.4/socket.io.esm.min.js";
@@ -201,9 +202,11 @@ function renderCapturedPiece(piece, icon) {
     iconContext.clearRect(0, 0, 64, 64);
     iconContext.imageSmoothingEnabled = false;
     iconContext.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight, 0, 0, 64, 64);
-    iconContext.fillStyle = piece.setAlpha(piece.color === "white" ? lightColor : darkColor, 0.5);
-    iconContext.globalCompositeOperation = "source-atop";
+    iconContext.fillStyle = piece.setAlpha(piece.color === "white" ? lightColor : darkColor, 1);
+    iconContext.globalCompositeOperation = "multiply";
     iconContext.fillRect(0, 0, 64, 64);
+    iconContext.globalCompositeOperation = "destination-in";
+    iconContext.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight, 0, 0, 64, 64);
     iconContext.globalCompositeOperation = "source-over";
 }
 
@@ -392,6 +395,22 @@ function setChessVariant() {
         // Initialize the chess board
         myBoard = new ShogiGame(offsetX, offsetY, tileSize);
         document.getElementById("VariantLabel").textContent += "Shogi";
+    } else if (variant === "Checkers") {
+        const tileSize = Math.min(displayWidth, displayHeight) / 8;
+        const boardWidth = tileSize * 8;
+        const boardHeight = tileSize * 8;
+        const offsetX = (displayWidth - boardWidth) / 2;
+        const offsetY = (displayHeight - boardHeight) / 2;
+        myBoard = new Checkers(offsetX, offsetY, tileSize);
+        document.getElementById("VariantLabel").textContent += "Checkers";
+    } else if (variant === "DoubleCheckers") {
+        const tileSize = Math.min(displayWidth, displayHeight) / 8;
+        const boardWidth = tileSize * 8;
+        const boardHeight = tileSize * 8;
+        const offsetX = (displayWidth - boardWidth) / 2;
+        const offsetY = (displayHeight - boardHeight) / 2;
+        myBoard = new DoubleCheckers(offsetX, offsetY, tileSize);
+        document.getElementById("VariantLabel").textContent += "Double Checkers";
     } else if (variant.startsWith("CannibalChess") || variant.startsWith("NopeChess")) {
         const tileSize = Math.min(displayWidth, displayHeight) / 8;
         const boardWidth = tileSize * 8;
@@ -520,6 +539,11 @@ function leaveRoom() {
 
 export function openCheckmateOverlay(winner) {
     gameEndText.textContent = winner === "white" ? "White Wins by Checkmate!" : "Black Wins by Checkmate!";
+    document.getElementById("endGameOverlay").style.display = "flex";
+}
+
+export function openCheckersWinOverlay(winner) {
+    gameEndText.textContent = winner === "white" ? "White Wins!" : "Black Wins!";
     document.getElementById("endGameOverlay").style.display = "flex";
 }
 

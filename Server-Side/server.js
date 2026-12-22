@@ -21,6 +21,8 @@ const supportedVariants = new Set([
     "Chess",
     "PowChess",
     "Shogi",
+    "Checkers",
+    "DoubleCheckers",
     "CannibalChess1",
     "CannibalChess3",
     "NopeChess1",
