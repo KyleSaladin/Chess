@@ -16,6 +16,24 @@ export class ChessLikeGame extends Board {
         this.whiteKing = null; // Reference to white king for check detection
         this.blackKing = null; // Reference to black king for check detection
         this.gameStarted = false // Only allow play when game has started
+
+        // Initialize 2D array for pieces
+        this.pieces = [];
+        for (let x = 0; x < sizeX; x++) {
+            this.pieces[x] = [];
+            for (let y = 0; y < sizeY; y++) {
+                this.pieces[x][y] = null;
+            }
+        }
+
+        // Captured piece tracking
+        this.capturedPieces = { white: [], black: [] }; // pieces captured, keyed by the CAPTURED piece's own color
+        this.onCapture = null; // optional callback: (piece) => void, called whenever a piece is captured
+    }
+
+    draw(ctx, lightColor, darkColor, highlightColor){
+        super.draw(ctx, lightColor, darkColor, highlightColor)
+        this.drawPieces(this.pieces, ctx, lightColor, darkColor);
     }
 
     /**
@@ -27,6 +45,46 @@ export class ChessLikeGame extends Board {
             this.whiteKing = piece;
         } else if (piece.color === "black") {
             this.blackKing = piece;
+        }
+    }
+
+    /**
+     * Builds a Set of every piece object currently on the board.
+     * Used to diff before/after a move so captures can be detected
+     * generically, regardless of variant-specific capture rules
+     * (e.g. en passant, or custom PowChess/Shogi capture mechanics).
+     */
+    _snapshotPieceSet() {
+        const set = new Set();
+        for (let x = 0; x < this.sizeX; x++) {
+            for (let y = 0; y < this.sizeY; y++) {
+                if (this.pieces[x][y]) set.add(this.pieces[x][y]);
+            }
+        }
+        return set;
+    }
+
+    /**
+     * Compares a "before" snapshot of pieces to the current board state.
+     * Any piece present before but missing after was captured by this move.
+     */
+    _recordCaptures(beforePieceSet) {
+        const afterPieceSet = this._snapshotPieceSet();
+
+        for (const piece of beforePieceSet) {
+            if (afterPieceSet.has(piece)) continue;
+
+            const color = piece.color;
+            if (!this.capturedPieces[color]) {
+                this.capturedPieces[color] = [];
+            }
+            this.capturedPieces[color].push(piece);
+
+            console.log("Captured:", color, piece.type);
+
+            if (typeof this.onCapture === "function") {
+                this.onCapture(piece);
+            }
         }
     }
 
@@ -45,7 +103,8 @@ export class ChessLikeGame extends Board {
             }
         }
         console.log("Checkmate detected for " + currentPlayerColor);
-        if (currentPlayerColor == "white" ? this.whiteKing.isInCheck(this, previousMove) : this.blackKing.isInCheck(this, previousMove)) {
+        const king = currentPlayerColor === "white" ? this.whiteKing : this.blackKing;
+        if (king && king.isInCheck(this, previousMove)) {
             console.log("Checkmate");
             openCheckmateOverlay((this.turn == -1) ? "white" : "black");
         }
@@ -68,7 +127,7 @@ export class ChessLikeGame extends Board {
 
                 for(let move of thisMoves){
                     let thisMove = [x, y, move, this.previousMove]
-                    thisMove = thisMove.flat(2)
+                    thisMove = [x, y, move[0], move[1], this.previousMove]
                     moves.push(thisMove)
                 }
             }
@@ -110,22 +169,29 @@ export class ChessLikeGame extends Board {
      * Returns true if the move was successful
      */
     movePiece(fX, fY, tX, tY, previousMove) {
-        const piece = this.pieces[fX][fY];
+        const piece = this.pieces[fX]?.[fY];
+        if (!piece) {
+            return false;
+        }
         console.log("movePiece called from", fX, fY, "to", tX, tY, "piece:", piece ? piece.type + " " + piece.color : "none");
         console.log("clientColor:", this.clientColor, "turn:", this.turn, "moves:", this.moves);
 
-        if (!this.containsArray(this.moves, [tX, tY]) && (piece.color == this.clientColor || this.clientColor == both)) {
+        if (!this.containsArray(this.moves, [tX, tY])) {
             console.log("Move rejected: target not in moves or color mismatch");
             return false;
         }
+
+        const beforePieceSet = this._snapshotPieceSet();
 
         piece.move(tX, tY, this.pieces, previousMove);
         this.turn *= -1;
         this.previousMove = [fX, fY, tX, tY, piece.type];
 
+        this._recordCaptures(beforePieceSet);
+
         console.log("Move applied, new turn:", this.turn, "previousMove:", this.previousMove);
 
-        this.detectCheckmate(previousMove);
+        this.detectCheckmate(this.previousMove);
 
         return true;
     }
@@ -143,9 +209,13 @@ export class ChessLikeGame extends Board {
 
         if (!piece) return;
 
+        const beforePieceSet = this._snapshotPieceSet();
+
         piece.move(toX, toY, this.pieces, move[1]);
         this.turn *= -1;
         this.previousMove = [fromX, fromY, toX, toY, piece.type];
+
+        this._recordCaptures(beforePieceSet);
 
         this.detectCheckmate(this.previousMove)
     }
@@ -243,8 +313,16 @@ export class ChessLikeGame extends Board {
      * Temporarily makes the move, checks for check, then undoes it
      */
     willBeInCheck(move, x, y) {
-        const capturedPiece = this.getCapturedPiece(move, x, y);
+        const capturedPiece = this.getCapturedPiece(move, x, y, this.pieces);
         const piece = this.pieces[x][y];
+        const targetPiece = this.pieces[move[0]][move[1]];
+        const isEnPassantCapture = targetPiece === null && capturedPiece &&
+            capturedPiece !== piece && capturedPiece.posX === move[0] &&
+            capturedPiece.posY === y;
+
+        if (isEnPassantCapture) {
+            this.pieces[capturedPiece.posX][capturedPiece.posY] = null;
+        }
 
         // Temporarily make the move
         this.tempMovePiece(x, y, move[0], move[1]);
@@ -254,7 +332,12 @@ export class ChessLikeGame extends Board {
 
         // Undo the move
         this.tempMovePiece(move[0], move[1], x, y);
-        this.pieces[move[0]][move[1]] = capturedPiece;
+        if (isEnPassantCapture) {
+            this.pieces[move[0]][move[1]] = null;
+            this.pieces[capturedPiece.posX][capturedPiece.posY] = capturedPiece;
+        } else {
+            this.pieces[move[0]][move[1]] = capturedPiece;
+        }
 
         return inCheck;
     }

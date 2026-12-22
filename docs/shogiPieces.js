@@ -13,8 +13,8 @@ export class GoldGeneral extends Piece {
         const x = this.posX;
         const y = this.posY;
         const directions = this.color === "white" ?
-            [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [-1, 1]] : // White moves
-            [[1, 0], [0, -1], [-1, 0], [0, 1], [1, -1], [-1, -1]]; // Black moves
+            [[1, 0], [0, -1], [-1, 0], [0, 1], [1, -1], [-1, -1]] :
+            [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 1], [-1, 1]];
         for (const [dx, dy] of directions) {
             const newX = x + dx;
             const newY = y + dy;
@@ -29,22 +29,22 @@ export class GoldGeneral extends Piece {
     }
 
     getTypeChar() {
-        return this.color === white ? 'g' : 'G';
+        return this.color === "white" ? 'g' : 'G';
     }
 }
 
 // Silver General - moves one square diagonally or straight forward
 export class SilverGeneral extends PromotablePiece {
     constructor(color, posX, posY) {
-        super("SilverGeneral", color, posX, posY, [DragonHorse], 6);
+        super("SilverGeneral", color, posX, posY, [PromotedSilverGeneral], 6);
     }
     getMoves(board) {
         const moves = [];
         const x = this.posX;
         const y = this.posY;
-        const directions = this.color === "black" ?
-            [[1, -1], [0, -1], [-1, -1], [1, 1], [-1, 1]] : // White moves
-            [[1, 1], [0, 1], [-1, 1], [1, -1], [-1, -1]]; // Black moves
+        const directions = this.color === "white" ?
+            [[1, -1], [0, -1], [-1, -1], [1, 1], [-1, 1]] :
+            [[1, 1], [0, 1], [-1, 1], [1, -1], [-1, -1]];
         for (const [dx, dy] of directions) {
             const newX = x + dx;
             const newY = y + dy;
@@ -58,8 +58,16 @@ export class SilverGeneral extends PromotablePiece {
         return moves;
     }
 
+    async tryPromote(tX, tY, pieces) {
+        const inZone = (this.color === "white" && tY >= pieces[0].length - 3) ||
+            (this.color === "black" && tY <= 2);
+        if (inZone) {
+            await this.promote(tX, tY, pieces);
+        }
+    }
+
     getTypeChar() {
-        return this.color === white ? 's' : 'S';
+        return this.color === "white" ? 's' : 'S';
     }
 }
 
@@ -153,8 +161,16 @@ export class Lance extends PromotablePiece {
         return getSlideMoves(this, board, [[0, forward]]);
     }
 
+    async tryPromote(tX, tY, pieces) {
+        const inZone = (this.color === "white" && tY >= pieces[0].length - 3) ||
+            (this.color === "black" && tY <= 2);
+        if (inZone) {
+            await this.promote(tX, tY, pieces);
+        }
+    }
+
     getTypeChar() {
-        return this.color === white ? 'l' : 'L';
+        return this.color === "white" ? 'l' : 'L';
     }
 }
 
@@ -167,7 +183,7 @@ export class ShogiKnight extends PromotablePiece {
         const moves = [];
         const x = this.posX;
         const y = this.posY;
-        const forward = this.color === "black" ? -1 : 1;
+        const forward = this.color === "white" ? -1 : 1;
         const knightMoves = [
             [1, 2 * forward],
             [-1, 2 * forward]
@@ -185,8 +201,16 @@ export class ShogiKnight extends PromotablePiece {
         return moves;
     }
 
+    async tryPromote(tX, tY, pieces) {
+        const inZone = (this.color === "white" && tY >= pieces[0].length - 3) ||
+            (this.color === "black" && tY <= 2);
+        if (inZone) {
+            await this.promote(tX, tY, pieces);
+        }
+    }
+
     getTypeChar() {
-        return this.color === white ? 'n' : 'N';
+        return this.color === "white" ? 'n' : 'N';
     }
 }
 
@@ -199,7 +223,7 @@ export class ShogiPawn extends PromotablePiece {
         const moves = [];
         const x = this.posX;
         const y = this.posY;
-        const forward = this.color === "black" ? -1 : 1;
+        const forward = this.color === "white" ? 1 : -1;
         const newY = y + forward;
         if (newY >= 0 && newY < board.sizeY) {
             const targetPiece = board.pieces[x][newY];
@@ -210,8 +234,16 @@ export class ShogiPawn extends PromotablePiece {
         return moves;
     }
 
+    async tryPromote(tX, tY, pieces) {
+        const inZone = (this.color === "white" && tY >= pieces[0].length - 3) ||
+            (this.color === "black" && tY <= 2);
+        if (inZone) {
+            await this.promote(tX, tY, pieces);
+        }
+    }
+
     getTypeChar() {
-        return this.color === white ? 'p' : 'P';
+        return this.color === "white" ? 'p' : 'P';
     }
 }
 
@@ -223,6 +255,14 @@ export class ShogiBishop extends PromotablePiece {
     getMoves(board) {
         const directions = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
         return getSlideMoves(this, board, directions);
+    }
+
+    async tryPromote(tX, tY, pieces) {
+        const inZone = (this.color === "white" && tY >= pieces[0].length - 3) ||
+            (this.color === "black" && tY <= 2);
+        if (inZone) {
+            await this.promote(tX, tY, pieces);
+        }
     }
 }
 
@@ -238,7 +278,7 @@ export class DragonHorse extends Piece {
 
         // Bishop moves (diagonals)
         const diagonals = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
-        moves.push(...getSlideMoves(this, baord, diagonals));
+        moves.push(...getSlideMoves(this, board, diagonals));
 
         // King moves (orthogonal, one square)
         const orthogonals = [[1, 0], [0, -1], [-1, 0], [0, 1]];
@@ -255,7 +295,7 @@ export class DragonHorse extends Piece {
         return moves;
     }
     getTypeChar() {
-        return this.color === white ? 'h' : 'H';
+        return this.color === "white" ? 'h' : 'H';
     }
 }
 
@@ -269,8 +309,16 @@ export class ShogiRook extends PromotablePiece {
         return getSlideMoves(this, board, directions);
     }
 
+    async tryPromote(tX, tY, pieces) {
+        const inZone = (this.color === "white" && tY >= pieces[0].length - 3) ||
+            (this.color === "black" && tY <= 2);
+        if (inZone) {
+            await this.promote(tX, tY, pieces);
+        }
+    }
+
     getTypeChar() {
-        return this.color === white ? 'r' : 'R';
+        return this.color === "white" ? 'r' : 'R';
     }
 }
 
@@ -286,7 +334,7 @@ export class DragonKing extends Piece {
 
         // Rook moves (orthogonals)
         const orthogonals = [[1, 0], [0, -1], [-1, 0], [0, 1]];
-        moves.push(...getSlideMoves(this, baord, orthogonals));
+        moves.push(...getSlideMoves(this, board, orthogonals));
 
         // King moves (diagonal, one square)
         const diagonals = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -304,7 +352,7 @@ export class DragonKing extends Piece {
     }
 
     getTypeChar() {
-        return this.color === white ? 'd' : 'D';
+        return this.color === "white" ? 'd' : 'D';
     }
 } 
 
@@ -315,7 +363,7 @@ export class PromotedSilverGeneral extends GoldGeneral {
     }
 
     getTypeChar() {
-        return this.color === white ? 'z' : 'Z';
+        return this.color === "white" ? 'z' : 'Z';
     }
 }
 
@@ -326,7 +374,7 @@ export class PromotedKnight extends GoldGeneral {
     }
 
     getTypeChar() {
-        return this.color === white ? 'm' : 'M';
+        return this.color === "white" ? 'm' : 'M';
     }
 }
 
@@ -336,7 +384,7 @@ export class PromotedLance extends GoldGeneral {
         super(color, posX, posY, "PromotedLance");
     }
     getTypeChar() {
-        return this.color === white ? 'v' : 'V';
+        return this.color === "white" ? 'v' : 'V';
     }
 }
 
@@ -346,6 +394,6 @@ export class Tokin extends GoldGeneral {
         super(color, posX, posY, "Tokin");
     }
     getTypeChar() {
-        return this.color === white ? 't' : 'T';
+        return this.color === "white" ? 't' : 'T';
     }
 }

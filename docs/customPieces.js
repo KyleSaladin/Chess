@@ -1,7 +1,6 @@
 import { Piece } from './piece.js';
 import { PromotablePiece } from './promotablePiece.js';
 import { getSlideMoves } from './pieceMovementFunctions.js';
-import { showPromotionPopup } from "./main.js";
 
 //Amazon - combines Queen and Knight moves
 
@@ -33,7 +32,7 @@ export class Amazon extends Piece {
     }
 
     getTypeChar() {
-        return this.color === white ? 'a' : 'A';
+        return this.color === "white" ? 'a' : 'A';
     }
 }
 
@@ -69,7 +68,7 @@ export class Dragon extends Piece {
     }
 
     getTypeChar() {
-        return this.color === white ? 'd' : 'D';
+        return this.color === "white" ? 'd' : 'D';
     }
 }
 
@@ -92,7 +91,7 @@ export class Camel extends Piece {
     }
 
     getTypeChar() {
-        return this.color === white ? 'c' : 'C';
+        return this.color === "white" ? 'c' : 'C';
     }
 }
 
@@ -134,7 +133,7 @@ export class Pown extends PromotablePiece {
         const y = this.posY;
 
          //Check bounds
-        if (y + forward == 0 || y + forward == board.sizeY) {
+        if (y + forward < 0 || y + forward >= board.sizeY) {
             return moves;
         }
 
@@ -171,16 +170,12 @@ export class Pown extends PromotablePiece {
             (this.color === "black" && tY === 0);
 
         if (shouldPromote) {
-            // Show promotion popup and wait for selection
-            const SelectedPieceClass = await showPromotionPopup(this.color, this.promotionPieces);
-
-            // Create the promoted piece
-            pieces[tX][tY] = new SelectedPieceClass(this.color, tX, tY);
+            await this.promote(tX, tY, pieces);
         }
     }
 
     getTypeChar() {
-        return (this.color === white) ? 'o' : 'O';
+        return this.color === "white" ? 'o' : 'O';
     }
 }
 
@@ -227,6 +222,6 @@ export class Puppet extends Piece {
     }
 
     getTypeChar() {
-        return (this.color === white) ? 'u' : 'U';
+        return this.color === "white" ? 'u' : 'U';
     }
 }

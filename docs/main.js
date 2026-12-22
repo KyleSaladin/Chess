@@ -47,7 +47,7 @@ variantList.querySelectorAll("li").forEach(item => {
   item.addEventListener("click", () => {
     const variantTextEl = document.querySelector(".variant-text");
     variantTextEl.textContent = item.textContent;
-    variantTextEl.dataset.variant = item.dataset.variant; // ✅ set code name
+    variantTextEl.dataset.variant = item.dataset.variant;
     variantList.classList.remove("open");
     variantArrow.textContent = "▶"; // reset arrow right
   });
@@ -85,15 +85,153 @@ let highlightColor = hexToRgba(colorPickerHighlight.value, 0.5);
 // Update colors when color pickers change
 colorPickerDark.addEventListener("input", () => {
     darkColor = hexToRgba(colorPickerDark.value, 1);
+    renderCapturedPieces();
 });
 
 colorPickerLight.addEventListener("input", () => {
     lightColor = hexToRgba(colorPickerLight.value, 1);
+    renderCapturedPieces();
 });
 
 colorPickerHighlight.addEventListener("input", () => {
     highlightColor = hexToRgba(colorPickerHighlight.value, 0.5);
 });
+
+// ---------------------------------------------------------------------------
+// Captured pieces panels
+// ---------------------------------------------------------------------------
+
+const capturedByWhitePanel = document.getElementById("CapturedByWhitePanel");
+const capturedByBlackPanel = document.getElementById("CapturedByBlackPanel");
+const capturedByWhiteIcons = document.getElementById("CapturedByWhiteIcons");
+const capturedByBlackIcons = document.getElementById("CapturedByBlackIcons");
+const capturedPieceIcons = new Map();
+
+// Below this viewport width (or if there isn't enough room beside the board)
+// the panels stack above/below the board instead of sitting at its sides.
+const NARROW_LAYOUT_BREAKPOINT = 700;
+
+/**
+ * Adds an icon for a captured piece to the correct panel.
+ * A captured WHITE piece is credited to black's panel, and vice versa.
+ */
+function addCapturedPieceIcon(piece) {
+    const icon = document.createElement("canvas");
+    const label = `Captured ${piece.color} ${piece.type}`;
+    icon.width = Math.round(64 * DPR);
+    icon.height = Math.round(64 * DPR);
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", label);
+    icon.className = "captured-piece-icon";
+    icon.title = "Click to place this captured piece";
+    icon.addEventListener("click", () => {
+        if (myBoard.variant !== "shogi") return;
+        const selected = myBoard.selectCapturedPiece(piece);
+        if (selected) {
+            document.querySelectorAll(".captured-piece-icon").forEach(icon => icon.classList.remove("selected"));
+            icon.classList.add("selected");
+        }
+    });
+    capturedPieceIcons.set(piece, icon);
+
+    if (piece.color === "white") {
+        capturedByBlackIcons.appendChild(icon);
+    } else {
+        capturedByWhiteIcons.appendChild(icon);
+    }
+
+    renderCapturedPiece(piece, icon);
+    layoutCapturedPanels();
+}
+
+function renderCapturedPieces() {
+    capturedPieceIcons.forEach((icon, piece) => renderCapturedPiece(piece, icon));
+}
+
+function renderCapturedPiece(piece, icon) {
+    const image = piece.image;
+    if (!image.complete || image.naturalWidth === 0) {
+        image.addEventListener("load", () => renderCapturedPiece(piece, icon), { once: true });
+        return;
+    }
+
+    const iconContext = icon.getContext("2d");
+    iconContext.setTransform(DPR, 0, 0, DPR, 0, 0);
+    iconContext.clearRect(0, 0, 64, 64);
+    iconContext.imageSmoothingEnabled = false;
+    iconContext.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight, 0, 0, 64, 64);
+    iconContext.fillStyle = piece.setAlpha(piece.color === "white" ? lightColor : darkColor, 0.5);
+    iconContext.globalCompositeOperation = "source-atop";
+    iconContext.fillRect(0, 0, 64, 64);
+    iconContext.globalCompositeOperation = "source-over";
+}
+
+/** Clears both captured-piece panels (called whenever a new game starts). */
+function resetCapturedPanels() {
+    capturedByWhiteIcons.innerHTML = "";
+    capturedByBlackIcons.innerHTML = "";
+    capturedPieceIcons.clear();
+}
+
+/**
+ * Positions the captured-piece panels relative to the board's actual
+ * on-screen bounding box, switching between side panels and stacked
+ * top/bottom panels depending on available width.
+ */
+function layoutCapturedPanels() {
+    const rect = canvas.getBoundingClientRect();
+    const roomOnSides = window.innerWidth - rect.width > 260;
+    const useSideLayout = roomOnSides && window.innerWidth >= NARROW_LAYOUT_BREAKPOINT;
+
+    [capturedByWhitePanel, capturedByBlackPanel].forEach(panel => {
+        panel.style.top = "";
+        panel.style.bottom = "";
+        panel.style.left = "";
+        panel.style.right = "";
+        panel.style.transform = "";
+    });
+
+    if (useSideLayout) {
+        capturedByBlackPanel.classList.remove("horizontal");
+        capturedByBlackPanel.classList.add("vertical");
+        capturedByWhitePanel.classList.remove("horizontal");
+        capturedByWhitePanel.classList.add("vertical");
+
+        // Black's captures (of white pieces) sit to the left of the board,
+        // white's captures (of black pieces) sit to the right.
+        capturedByBlackPanel.style.top = `${rect.top}px`;
+        capturedByBlackPanel.style.left = `${Math.max(rect.left - 110, 10)}px`;
+
+        capturedByWhitePanel.style.top = `${rect.top}px`;
+        capturedByWhitePanel.style.left = `${rect.right + 20}px`;
+    } else {
+        capturedByBlackPanel.classList.remove("vertical");
+        capturedByBlackPanel.classList.add("horizontal");
+        capturedByWhitePanel.classList.remove("vertical");
+        capturedByWhitePanel.classList.add("horizontal");
+
+        // Stack above/below the board on narrow screens. Measure each
+        // panel's actual rendered height (it changes as pieces are
+        // captured) so the top panel's bottom edge never overlaps the
+        // board instead of guessing a fixed offset.
+        const gap = 10;
+        const blackPanelHeight = capturedByBlackPanel.offsetHeight;
+
+        capturedByBlackPanel.style.left = "50%";
+        capturedByBlackPanel.style.transform = "translateX(-50%)";
+        capturedByBlackPanel.style.top = `${Math.max(rect.top - blackPanelHeight - gap, 5)}px`;
+
+        capturedByWhitePanel.style.left = "50%";
+        capturedByWhitePanel.style.transform = "translateX(-50%)";
+        capturedByWhitePanel.style.top = `${rect.bottom + gap}px`;
+    }
+}
+
+window.addEventListener("resize", layoutCapturedPanels);
+window.addEventListener("load", layoutCapturedPanels);
+layoutCapturedPanels();
+
+// ---------------------------------------------------------------------------
 
 // Socket event handlers
 socket.on("assignColor", (color) => {
@@ -141,10 +279,14 @@ function leaveMatch() {
     leaveRoom();
     document.getElementById("variantOverlay").style.display = "flex";
     document.getElementById("roomOverlay").style.display = "flex";
+    resetCapturedPanels();
+    myAI = null;
+    singlePlayer = false;
 }
 
 function setChessVariant() {
     const variant = document.querySelector(".variant-text").dataset.variant;
+    document.getElementById("VariantLabel").textContent = "";
     if (variant === "PowChess") {
 
         // Calculate tile size and center the board
@@ -187,7 +329,18 @@ function setChessVariant() {
         variantTextEl.textContent = "Variant Unavailable";
         return; // Invalid variant
     }
-    
+
+    // Reset and hook up the captured-pieces panels for the new game
+    resetCapturedPanels();
+    myBoard.onCapture = addCapturedPieceIcon;
+    myBoard.onDrop = (piece) => {
+        const icon = capturedPieceIcons.get(piece);
+        if (icon) icon.remove();
+        capturedPieceIcons.delete(piece);
+        layoutCapturedPanels();
+    };
+    layoutCapturedPanels();
+
     document.getElementById("variantOverlay").style.display = "none";
 }
 

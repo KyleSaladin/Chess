@@ -10,14 +10,6 @@ export class Board {
         this.sizeY = sizeY; // Board height in squares
         this.tileSize = tileSize; // Size of each square in pixels
 
-        // Initialize 2D array for pieces
-        this.pieces = [];
-        for (let x = 0; x < sizeX; x++) {
-            this.pieces[x] = [];
-            for (let y = 0; y < sizeY; y++) {
-                this.pieces[x][y] = null;
-            }
-        }
 
         this.moves = []; // Currently highlighted valid moves
         this.previousMove = []; // Last move made [fromX, fromY, toX, toY, pieceType]
@@ -31,7 +23,6 @@ export class Board {
     draw(ctx, lightColor, darkColor, highlightColor) {
         this.drawBoard(ctx, lightColor, darkColor);
         this.drawBoardHighlights(ctx, highlightColor);
-        this.drawPieces(ctx, lightColor, darkColor);
     }
 
     /**
@@ -96,8 +87,8 @@ export class Board {
     /**
      * Draws all pieces on the board
      */
-    drawPieces(ctx, lightColor, darkColor) {
-        for (const row of this.pieces) {
+    drawPieces(pieces, ctx, lightColor, darkColor) {
+        for (const row of pieces) {
             for (const piece of row) {
                 if (piece != null) {
                     piece.draw(

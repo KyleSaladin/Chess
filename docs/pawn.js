@@ -4,8 +4,6 @@ import { Knight } from './standardPieces.js';
 import { Rook } from './standardPieces.js';
 import { Bishop } from './standardPieces.js';
 
-import { showPromotionPopup } from "./main.js";
-
 /**
  * Pawn piece - moves forward, captures diagonally, can promote
  */
@@ -53,10 +51,12 @@ export class Pawn extends PromotablePiece {
 
         // En passant
         if (previousMove && this.isEnPassant(previousMove)) {
-            if (previousMove[0] === x - 1) {
+            const leftPawn = previousMove[2] === x - 1 ? board.pieces[previousMove[2]][previousMove[3]] : null;
+            const rightPawn = previousMove[2] === x + 1 ? board.pieces[previousMove[2]][previousMove[3]] : null;
+            if (leftPawn && leftPawn.color !== this.color && leftPawn.type === "Pawn") {
                 moves.push([x - 1, y + forward]);
             }
-            if (previousMove[0] === x + 1) {
+            if (rightPawn && rightPawn.color !== this.color && rightPawn.type === "Pawn") {
                 moves.push([x + 1, y + forward]);
             }
         }
@@ -97,11 +97,7 @@ export class Pawn extends PromotablePiece {
             (this.color === "black" && tY === 0);
 
         if (shouldPromote) {
-            // Show promotion popup and wait for selection
-            const SelectedPieceClass = await showPromotionPopup(this.color, this.promotionPieces);
-
-            // Create the promoted piece
-            pieces[tX][tY] = new SelectedPieceClass(this.color, tX, tY);
+            await this.promote(tX, tY, pieces);
         }
     }
 

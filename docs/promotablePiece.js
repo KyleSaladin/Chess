@@ -6,6 +6,7 @@ export class PromotablePiece extends Piece {
         super(type, color, posX, posY);
         this.promotionPieces = promotionPieces; // Array of piece type classes
         this.promotionRank = promotionRank || 0;
+        this.isAIControlled = false;
     }
 
     async move(tX, tY, pieces, previousMove) {
@@ -24,11 +25,20 @@ export class PromotablePiece extends Piece {
             (this.color === "black" && tY === pieces[0].length - this.promotionRank - 1);
 
         if (shouldPromote) {
-            // Show promotion popup and wait for selection
-            const SelectedPieceClass = await showPromotionPopup(this.color, this.promotionPieces);
-
-            // Create the promoted piece
-            pieces[tX][tY] = new SelectedPieceClass(this.color, tX, tY);
+            await this.promote(tX, tY, pieces);
         }
+    }
+
+    promote(tX, tY, pieces) {
+        if (this.isAIControlled) {
+            const SelectedPieceClass = this.promotionPieces.find(PieceClass => PieceClass.name === "Queen") ||
+                this.promotionPieces[0];
+            pieces[tX][tY] = new SelectedPieceClass(this.color, tX, tY);
+            return;
+        }
+
+        return showPromotionPopup(this.color, this.promotionPieces).then(SelectedPieceClass => {
+            pieces[tX][tY] = new SelectedPieceClass(this.color, tX, tY);
+        });
     }
 }

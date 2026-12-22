@@ -353,3 +353,87 @@ input[type="color"] {
 #ColorPanelWrapper.collapsed .color-toggle {
     transform: rotate(180deg);
 }
+
+/* ===========================================================
+   Captured pieces panels
+   Positioned in JS (main.js -> layoutCapturedPanels) relative
+   to the canvas's actual bounding box, so they stay correctly
+   placed regardless of variant board size or window size.
+   =========================================================== */
+
+.captured-panel {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(10px);
+    border-radius: 10px;
+    z-index: 5;
+    transition: top 0.3s ease, left 0.3s ease, transform 0.3s ease;
+}
+
+.captured-panel .panel-label {
+    font-size: 12px;
+    color: #93ED96;
+    text-align: center;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0; /* never let the label get squeezed/clipped */
+}
+
+.captured-panel .captured-icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0; /* allow this flex item to shrink below its content size */
+}
+
+.captured-piece-icon {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    image-rendering: pixelated;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.captured-piece-icon.selected {
+    outline: 3px solid #5C26B6;
+    border-radius: 6px;
+    background: rgba(92, 38, 182, 0.35);
+}
+
+/* Side layout: panel content stacks vertically, wrapping icons downward */
+.captured-panel.vertical {
+    width: 90px;
+    max-height: 70vh;
+}
+
+.captured-panel.vertical .captured-icons {
+    flex-direction: row;
+    align-content: flex-start;
+    overflow-y: auto;
+    max-height: calc(70vh - 34px);
+}
+
+/* Stacked layout (narrow / mobile screens): panel runs horizontally
+   above or below the board */
+.captured-panel.horizontal {
+    flex-direction: row;
+    align-items: center;
+    max-width: 90vw;
+}
+
+.captured-panel.horizontal .panel-label {
+    margin-right: 6px;
+}
+
+.captured-panel.horizontal .captured-icons {
+    flex-direction: row;
+    overflow-x: auto;
+    max-width: 70vw;
+}

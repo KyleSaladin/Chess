@@ -14,7 +14,7 @@
     <!-- Variant selection overlay -->
     <div id="variantOverlay">
         <div class="room-box" id="il2gr">
-            <h1 id="ibuwk">🎮 Select Variant</h1>
+            <h1 id="ibuwk">Select Variant</h1>
 
             <!-- Variant dropdown -->
             <div class="variant-selector">
@@ -38,14 +38,14 @@
     <!-- Room selection overlay -->
     <div id="roomOverlay">
         <div class="room-box" id="id43j">
-            <h1 id="VariantLabel">🎮 </h1>
-            <button type="button" id="SinglePlayerButton">🎯 Single Player</button>
+            <h1 id="VariantLabel"> </h1>
+            <button type="button" id="SinglePlayerButton">Single Player</button>
             <div id="iuizt">- OR -</div>
-            <button type="button" id="AIButton">🎯 Against AI </button>
+            <button type="button" id="AIButton">Against AI </button>
             <div id="iuizt">- OR -</div>
             <input type="text" id="JoinRoomInput" placeholder="Enter Room ID" />
             <br id="ic93c" />
-            <button type="button" id="JoinRoomButton">🌐 Join Multiplayer</button>
+            <button type="button" id="JoinRoomButton">Join Multiplayer</button>
         </div>
     </div>
 
@@ -60,7 +60,7 @@
     <!-- Promotion selection overlay -->
     <div id="promotionOverlay">
         <div class="promotion-box">
-            <h2>♟️ Choose Promotion</h2>
+            <h2>Choose Promotion</h2>
             <div class="promotion-pieces" id="promotionPieces">
                 <!-- Pieces will be added dynamically -->
             </div>
@@ -71,6 +71,15 @@
     <canvas id="MainCanvas">
         Your browser doesn't support HTML5 Canvas
     </canvas>
+
+    <!-- Captured pieces panels (positioned relative to the board via JS) -->
+    <div id="CapturedByBlackPanel" class="captured-panel vertical">
+        <div class="captured-icons" id="CapturedByBlackIcons"></div>
+    </div>
+
+    <div id="CapturedByWhitePanel" class="captured-panel vertical">
+        <div class="captured-icons" id="CapturedByWhiteIcons"></div>
+    </div>
 
     <!-- Color customization controls -->
     <div id="ColorPanelWrapper">

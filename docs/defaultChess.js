@@ -37,6 +37,15 @@ export class DefaultChess extends ChessLikeGame {
     }
 
     generatePieces(layout) {
+        for (let x = 0; x < this.sizeX; x++) {
+            this.pieces[x] = [];
+            for (let y = 0; y < this.sizeY; y++) {
+                this.pieces[x][y] = null;
+            }
+        }
+        this.whiteKing = null;
+        this.blackKing = null;
+
         // Place pieces from layout string
         // (Board array is already initialized in parent constructor)
         for (let i = 0; i < layout.length; i++) {
