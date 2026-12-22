@@ -183,15 +183,16 @@ export class ChessLikeGame extends Board {
 
         const beforePieceSet = this._snapshotPieceSet();
 
-        piece.move(tX, tY, this.pieces, previousMove);
+        const moveCompletion = piece.move(tX, tY, this.pieces, previousMove);
         this.turn *= -1;
         this.previousMove = [fX, fY, tX, tY, piece.type];
+        const completedMove = this.previousMove;
 
         this._recordCaptures(beforePieceSet);
 
         console.log("Move applied, new turn:", this.turn, "previousMove:", this.previousMove);
 
-        this.detectCheckmate(this.previousMove);
+        Promise.resolve(moveCompletion).then(() => this.detectCheckmate(completedMove));
 
         return true;
     }
@@ -211,13 +212,14 @@ export class ChessLikeGame extends Board {
 
         const beforePieceSet = this._snapshotPieceSet();
 
-        piece.move(toX, toY, this.pieces, move[1]);
+        const moveCompletion = piece.move(toX, toY, this.pieces, move[1]);
         this.turn *= -1;
         this.previousMove = [fromX, fromY, toX, toY, piece.type];
+        const completedMove = this.previousMove;
 
         this._recordCaptures(beforePieceSet);
 
-        this.detectCheckmate(this.previousMove)
+        Promise.resolve(moveCompletion).then(() => this.detectCheckmate(completedMove));
     }
 
     /**
