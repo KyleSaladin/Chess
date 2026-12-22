@@ -78,8 +78,36 @@ export class Piece {
         drawX += boardOffsetX;
         drawY += boardOffsetY;
 
-        // Draw final piece
-        ctx.drawImage(offCanvas, drawX, drawY, tileSize, tileSize);
+        // Give the piece a small contact shadow so it reads above the board.
+        const shakeDuration = 240;
+        let shakeElapsed = this.shakeStartedAt
+            ? performance.now() - this.shakeStartedAt
+            : shakeDuration;
+        if (shakeElapsed >= shakeDuration) {
+            this.shakeStartedAt = null;
+            shakeElapsed = shakeDuration;
+        }
+        const shakeProgress = shakeElapsed / shakeDuration;
+        const easeInOut = progress => progress * progress * (3 - 2 * progress);
+        const shakeAngle = 3 * Math.PI / 180;
+        let shakeRotation = 0;
+        if (shakeProgress < 0.35) {
+            shakeRotation = -shakeAngle * easeInOut(shakeProgress / 0.35);
+        } else if (shakeProgress < 0.7) {
+            const progress = easeInOut((shakeProgress - 0.35) / 0.35);
+            shakeRotation = shakeAngle * (2 * progress - 1);
+        } else if (shakeProgress < 1) {
+            shakeRotation = shakeAngle * (1 - easeInOut((shakeProgress - 0.7) / 0.3));
+        }
+
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
+        ctx.shadowBlur = Math.max(2, tileSize * 0.045);
+        ctx.shadowOffsetY = Math.max(2, tileSize * 0.035);
+        ctx.translate(drawX + tileSize / 2, drawY + tileSize / 2);
+        ctx.rotate(shakeRotation);
+        ctx.drawImage(offCanvas, -tileSize / 2, -tileSize / 2, tileSize, tileSize);
+        ctx.restore();
     }
 
     /**

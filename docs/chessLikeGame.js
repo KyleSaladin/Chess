@@ -15,6 +15,7 @@ export class ChessLikeGame extends Board {
         this.previousY = -1; // Last selected piece Y coordinate
         this.whiteKing = null; // Reference to white king for check detection
         this.blackKing = null; // Reference to black king for check detection
+        this.checkHighlightCache = { position: null, previousMove: null, squares: [] };
         this.gameStarted = false // Only allow play when game has started
 
         // Initialize 2D array for pieces
@@ -29,11 +30,35 @@ export class ChessLikeGame extends Board {
         // Captured piece tracking
         this.capturedPieces = { white: [], black: [] }; // pieces captured, keyed by the CAPTURED piece's own color
         this.onCapture = null; // optional callback: (piece) => void, called whenever a piece is captured
+        this.onMove = null; // optional callback: (move, effects) => void, called after completed moves
     }
 
-    draw(ctx, lightColor, darkColor, highlightColor){
-        super.draw(ctx, lightColor, darkColor, highlightColor)
-        this.drawPieces(this.pieces, ctx, lightColor, darkColor);
+    draw(ctx, lightColor, darkColor, highlightColor, checkColor, excludedPiece = null){
+        const checkedKingSquares = this.getCheckedKingSquares();
+        super.draw(ctx, lightColor, darkColor, highlightColor, checkColor, checkedKingSquares)
+        this.drawPieces(this.pieces, ctx, lightColor, darkColor, excludedPiece);
+    }
+
+    getCheckedKingSquares() {
+        if (!this.gameStarted) return [];
+
+        const position = this.getBoardString();
+        const cache = this.checkHighlightCache;
+        if (cache.position === position && cache.previousMove === this.previousMove) {
+            return cache.squares;
+        }
+
+        const squares = [];
+        for (const king of [this.whiteKing, this.blackKing]) {
+            if (king && king.isInCheck(this, this.previousMove)) {
+                squares.push([king.posX, king.posY]);
+            }
+        }
+
+        cache.position = position;
+        cache.previousMove = this.previousMove;
+        cache.squares = squares;
+        return squares;
     }
 
     /**
@@ -70,9 +95,11 @@ export class ChessLikeGame extends Board {
      */
     _recordCaptures(beforePieceSet) {
         const afterPieceSet = this._snapshotPieceSet();
+        let captured = false;
 
         for (const piece of beforePieceSet) {
             if (afterPieceSet.has(piece)) continue;
+            captured = true;
 
             const color = piece.color;
             if (!this.capturedPieces[color]) {
@@ -86,6 +113,16 @@ export class ChessLikeGame extends Board {
                 this.onCapture(piece);
             }
         }
+
+        return captured;
+    }
+
+    _notifyMove(move, captured) {
+        if (typeof this.onMove !== "function") return;
+        this.onMove(move, {
+            captured,
+            check: this.getCheckedKingSquares().length > 0
+        });
     }
 
     /**
@@ -187,11 +224,14 @@ export class ChessLikeGame extends Board {
         this.previousMove = [fX, fY, tX, tY, piece.type];
         const completedMove = this.previousMove;
 
-        this._recordCaptures(beforePieceSet);
+        const captured = this._recordCaptures(beforePieceSet);
 
         console.log("Move applied, new turn:", this.turn, "previousMove:", this.previousMove);
 
-        Promise.resolve(moveCompletion).then(() => this.detectCheckmate(completedMove));
+        Promise.resolve(moveCompletion).then(() => {
+            this._notifyMove(completedMove, captured);
+            this.detectCheckmate(completedMove);
+        });
 
         return true;
     }
@@ -215,9 +255,12 @@ export class ChessLikeGame extends Board {
         this.previousMove = [fromX, fromY, toX, toY, piece.type];
         const completedMove = this.previousMove;
 
-        this._recordCaptures(beforePieceSet);
+        const captured = this._recordCaptures(beforePieceSet);
 
-        Promise.resolve(moveCompletion).then(() => this.detectCheckmate(completedMove));
+        Promise.resolve(moveCompletion).then(() => {
+            this._notifyMove(completedMove, captured);
+            this.detectCheckmate(completedMove);
+        });
     }
 
     /**

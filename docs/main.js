@@ -3,6 +3,7 @@ import { PowChess } from './powChess.js';
 import { ShogiGame } from './shogi.js';
 import { OpponentControlChess } from './opponentControlChess.js';
 import { RandomAI } from './RandomAI.js';
+import { playMoveSound, setSoundEnabled, unlockSound } from './soundEffects.js';
 import { io } from "https://cdn.socket.io/4.5.4/socket.io.esm.min.js";
 
 // Initialize socket connection
@@ -11,17 +12,27 @@ const socket = io("https://chess-4bq0.onrender.com");
 // Get DOM elements
 const canvas = document.getElementById("MainCanvas");
 const ctx = canvas.getContext("2d");
+const turnIndicator = document.getElementById("TurnIndicator");
 const colorPickerDark = document.getElementById("ColorPickerDark");
 const colorPickerLight = document.getElementById("ColorPickerLight");
 const colorPickerHighlight = document.getElementById("ColorPickerHighlight");
+const colorPickerCheck = document.getElementById("ColorPickerCheck");
+const soundEffectsToggle = document.getElementById("SoundEffectsToggle");
 const gameEndOverlay = document.getElementById("endGameOverlay");
 let gameEndText = document.getElementById("EndGameText");
 
 gameEndOverlay.style.display = "none";
+soundEffectsToggle.addEventListener("change", () => {
+    setSoundEnabled(soundEffectsToggle.checked);
+});
+document.addEventListener("pointerdown", unlockSound);
 
 const selectedVariant = document.getElementById("SelectedVariant");
 const variantList = document.getElementById("VariantList");
 const variantArrow = document.getElementById("VariantArrow"); 
+const findMatchButton = document.getElementById("FindMatchButton");
+const cancelMatchmakingButton = document.getElementById("CancelMatchmakingButton");
+const matchmakingStatus = document.getElementById("MatchmakingStatus");
 
 //Select default variant on load
 document.querySelector(".variant-text").dataset.variant = "Chess";
@@ -46,6 +57,9 @@ variantList.querySelectorAll("li").forEach(item => {
     const variantTextEl = document.querySelector(".variant-text");
     variantTextEl.textContent = item.textContent;
     variantTextEl.dataset.variant = item.dataset.variant;
+    variantList.querySelectorAll("li").forEach(option => {
+        option.setAttribute("aria-selected", String(option === item));
+    });
     variantList.classList.remove("open");
     variantArrow.classList.remove("open");
     selectedVariant.setAttribute("aria-expanded", "false");
@@ -59,6 +73,8 @@ document.getElementById("ReturnButton").addEventListener("click", leaveMatch);
 
 // Add event listeners for room controls
 document.getElementById("JoinRoomButton").addEventListener("click", joinRoom);
+findMatchButton.addEventListener("click", findMatch);
+cancelMatchmakingButton.addEventListener("click", cancelMatchmaking);
 document.getElementById("SinglePlayerButton").addEventListener("click", joinSinglePlayer);
 document.getElementById("AIButton").addEventListener("click", joinAgainstAI)
 
@@ -80,20 +96,27 @@ ctx.imageSmoothingEnabled = false;
 let darkColor = hexToRgba(colorPickerDark.value, 1);
 let lightColor = hexToRgba(colorPickerLight.value, 1);
 let highlightColor = hexToRgba(colorPickerHighlight.value, 0.5);
+let checkColor = hexToRgba(colorPickerCheck.value, 0.58);
 
 // Update colors when color pickers change
 colorPickerDark.addEventListener("input", () => {
     darkColor = hexToRgba(colorPickerDark.value, 1);
     renderCapturedPieces();
+    updateTurnIndicator();
 });
 
 colorPickerLight.addEventListener("input", () => {
     lightColor = hexToRgba(colorPickerLight.value, 1);
     renderCapturedPieces();
+    updateTurnIndicator();
 });
 
 colorPickerHighlight.addEventListener("input", () => {
     highlightColor = hexToRgba(colorPickerHighlight.value, 0.5);
+});
+
+colorPickerCheck.addEventListener("input", () => {
+    checkColor = hexToRgba(colorPickerCheck.value, 0.58);
 });
 
 // ---------------------------------------------------------------------------
@@ -120,16 +143,25 @@ function addCapturedPieceIcon(piece) {
     icon.width = Math.round(64 * DPR);
     icon.height = Math.round(64 * DPR);
     icon.setAttribute("role", "img");
-    icon.setAttribute("aria-label", label);
+    icon.setAttribute("aria-label", `${label}; click or drag to place`);
     icon.className = "captured-piece-icon";
-    icon.title = "Click to place this captured piece";
+    icon.title = "Click or drag to place this captured piece";
+    icon.draggable = myBoard.variant === "shogi";
     icon.addEventListener("click", () => {
         if (myBoard.variant !== "shogi") return;
-        const selected = myBoard.selectCapturedPiece(piece);
-        if (selected) {
-            document.querySelectorAll(".captured-piece-icon").forEach(icon => icon.classList.remove("selected"));
-            icon.classList.add("selected");
+        selectCapturedIcon(piece, icon);
+    });
+    icon.addEventListener("dragstart", (event) => {
+        if (myBoard.variant !== "shogi" || !selectCapturedIcon(piece, icon)) {
+            event.preventDefault();
+            return;
         }
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", "shogi-piece");
+        canvas.classList.add("drop-target");
+    });
+    icon.addEventListener("dragend", () => {
+        canvas.classList.remove("drop-target");
     });
     capturedPieceIcons.set(piece, icon);
 
@@ -141,6 +173,16 @@ function addCapturedPieceIcon(piece) {
 
     renderCapturedPiece(piece, icon);
     layoutCapturedPanels();
+}
+
+function selectCapturedIcon(piece, icon) {
+    if (!myBoard.selectCapturedPiece(piece)) return false;
+
+    document.querySelectorAll(".captured-piece-icon").forEach(pieceIcon => {
+        pieceIcon.classList.remove("selected");
+    });
+    icon.classList.add("selected");
+    return true;
 }
 
 function renderCapturedPieces() {
@@ -269,12 +311,39 @@ socket.on("startGame", () => {
     console.log("gameStarted =", myBoard.gameStarted);
 });
 
+socket.on("matchmakingWaiting", ({ variant }) => {
+    const variantName = document.getElementById("VariantLabel").textContent || variant;
+    setMatchmakingState(true, `Waiting for another ${variantName} player...`);
+});
+
+socket.on("matchFound", ({ variant }) => {
+    const variantName = document.getElementById("VariantLabel").textContent || variant;
+    setMatchmakingState(false, `Opponent found for ${variantName}.`);
+    connected = true;
+    closeRoomOverlay();
+});
+
+socket.on("matchmakingError", (message) => {
+    setMatchmakingState(false, message || "Could not start matchmaking.");
+});
+
+socket.on("matchmakingCancelled", () => {
+    setMatchmakingState(false, "Search cancelled.");
+});
+
+socket.on("disconnect", () => {
+    if (matchmakingActive) {
+        setMatchmakingState(false, "Connection lost. Start a new search when reconnected.");
+    }
+});
+
 socket.on("roomClosed", () => {
     leaveMatch()
 });
 
 
 function leaveMatch() {
+    setMatchmakingState(false, "");
     leaveRoom();
     document.getElementById("variantOverlay").style.display = "flex";
     document.getElementById("roomOverlay").style.display = "flex";
@@ -343,6 +412,7 @@ function setChessVariant() {
     // Reset and hook up the captured-pieces panels for the new game
     resetCapturedPanels();
     myBoard.onCapture = addCapturedPieceIcon;
+    myBoard.onMove = (move, effects) => playMoveSound(effects);
     myBoard.onDrop = (piece) => {
         const icon = capturedPieceIcons.get(piece);
         if (icon) icon.remove();
@@ -401,12 +471,45 @@ export function showPromotionPopup(color, promotionPieces) {
 }
 
 function joinRoom() {
+    if (matchmakingActive) return;
+
     const roomId = document.getElementById("JoinRoomInput").value.trim();
     if (roomId) {
         socket.emit("joinRoom", roomId + myBoard.variant);
         closeRoomOverlay();
         connected = true;
     }
+}
+
+function findMatch() {
+    if (matchmakingActive) return;
+    if (!socket.connected) {
+        setMatchmakingState(false, "The game server is unavailable. Try again shortly.");
+        return;
+    }
+
+    const variant = document.querySelector(".variant-text").dataset.variant;
+    setMatchmakingState(true, "Searching for another player...");
+    socket.emit("findMatch", variant);
+}
+
+function cancelMatchmaking() {
+    if (!matchmakingActive) return;
+    socket.emit("cancelMatchmaking");
+    setMatchmakingState(false, "Search cancelled.");
+}
+
+function setMatchmakingState(searching, message) {
+    matchmakingActive = searching;
+    findMatchButton.hidden = searching;
+    cancelMatchmakingButton.hidden = !searching;
+    matchmakingStatus.textContent = message;
+    matchmakingStatus.hidden = !message;
+
+    document.getElementById("SinglePlayerButton").disabled = searching;
+    document.getElementById("AIButton").disabled = searching;
+    document.getElementById("JoinRoomInput").disabled = searching;
+    document.getElementById("JoinRoomButton").disabled = searching;
 }
 
 function leaveRoom() {
@@ -446,41 +549,236 @@ function joinAgainstAI() {
     myAI = new RandomAI(myBoard, aiColor)
 }
 
-// Handle mouse clicks on the board
-document.addEventListener("mousedown", (event) => {
-    if (!connected) return;
-
-    const move = myBoard.onClick(event);
-
-    // Send move to server if valid and not in single player mode
+function processPlayerMove(move) {
     if (move != null && !singlePlayer) {
         console.log("Sending move to server:", move);
         socket.emit("move", move);
     }
 
-    if (move != null && myAI != null){
-        myAI.move()
+    if (move != null && myAI != null) {
+        myAI.move();
     }
+}
+
+let activeBoardPointer = null;
+let hoveredBoardPiece = null;
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function shakeBoardPiece(piece) {
+    if (!reducedMotionQuery.matches) {
+        piece.shakeStartedAt = performance.now();
+    }
+}
+
+function getPieceAtPointer(event) {
+    const rect = canvas.getBoundingClientRect();
+    let x = Math.floor((event.clientX - rect.left - myBoard.posX) / myBoard.tileSize);
+    let y = Math.floor((event.clientY - rect.top - myBoard.posY) / myBoard.tileSize);
+
+    if (myBoard.clientColor !== "black") {
+        x = myBoard.sizeX - x - 1;
+        y = myBoard.sizeY - y - 1;
+    }
+
+    return myBoard.pieces[x]?.[y] || null;
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+    if (!connected || event.button !== 0) return;
+
+    const hadSelectedHandPiece = Boolean(myBoard.selectedHandPiece);
+    processPlayerMove(myBoard.onClick(event));
+
+    if (hadSelectedHandPiece || myBoard.moves.length === 0) return;
+
+    const piece = myBoard.pieces[myBoard.previousX]?.[myBoard.previousY];
+    if (!piece) return;
+    shakeBoardPiece(piece);
+
+    const rect = canvas.getBoundingClientRect();
+    const screenX = myBoard.clientColor === "black"
+        ? piece.posX
+        : myBoard.sizeX - 1 - piece.posX;
+    const screenY = myBoard.clientColor === "black"
+        ? piece.posY
+        : myBoard.sizeY - 1 - piece.posY;
+    const pieceLeft = myBoard.posX + screenX * myBoard.tileSize;
+    const pieceTop = myBoard.posY + screenY * myBoard.tileSize;
+
+    activeBoardPointer = {
+        pointerId: event.pointerId,
+        piece,
+        startX: event.clientX,
+        startY: event.clientY,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        grabOffsetX: event.clientX - rect.left - pieceLeft,
+        grabOffsetY: event.clientY - rect.top - pieceTop,
+        dragging: false
+    };
+    canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+    if (!activeBoardPointer) {
+        const piece = connected ? getPieceAtPointer(event) : null;
+        if (piece !== hoveredBoardPiece) {
+            hoveredBoardPiece = piece;
+            if (piece) shakeBoardPiece(piece);
+        }
+    }
+
+    const drag = activeBoardPointer;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    drag.clientX = event.clientX;
+    drag.clientY = event.clientY;
+    if (!drag.dragging &&
+        Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 6) {
+        drag.dragging = true;
+        canvas.classList.add("board-dragging");
+    }
+});
+
+canvas.addEventListener("pointerleave", () => {
+    hoveredBoardPiece = null;
+});
+
+canvas.addEventListener("pointerup", (event) => {
+    const drag = activeBoardPointer;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    activeBoardPointer = null;
+    canvas.classList.remove("board-dragging");
+    if (drag.dragging) {
+        processPlayerMove(myBoard.onClick(event));
+    }
+});
+
+canvas.addEventListener("pointercancel", () => {
+    activeBoardPointer = null;
+    canvas.classList.remove("board-dragging");
+});
+
+canvas.addEventListener("dragover", (event) => {
+    if (myBoard.variant === "shogi" && myBoard.selectedHandPiece) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+    }
+});
+
+canvas.addEventListener("drop", (event) => {
+    if (myBoard.variant !== "shogi" || !myBoard.selectedHandPiece) return;
+
+    event.preventDefault();
+    const piece = myBoard.selectedHandPiece;
+    const move = myBoard.onClick({
+        target: canvas,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        button: 0
+    });
+    canvas.classList.remove("drop-target");
+
+    if (move == null) {
+        const icon = capturedPieceIcons.get(piece);
+        if (icon) {
+            icon.classList.remove("invalid-drop");
+            void icon.offsetWidth;
+            icon.classList.add("invalid-drop");
+            window.setTimeout(() => icon.classList.remove("invalid-drop"), 300);
+        }
+        return;
+    }
+
+    processPlayerMove(move);
 });
 
 // Game state variables
 let singlePlayer = false;
 let connected = false;
+let matchmakingActive = false;
 
 let myBoard = new DefaultChess(0, 0, 60); // Temporary initialization
 let myAI = null
+let displayedTurn = null;
+let displayedTurnColor = null;
 
 // Start animation loop
 animate();
 
 function animate() {
+    updateTurnIndicator();
+
     // Clear canvas
     ctx.clearRect(0, 0, displayWidth, displayHeight);
 
-    // Draw the board
-    myBoard.draw(ctx, lightColor, darkColor, highlightColor);
+    const drag = activeBoardPointer;
+    if (drag && drag.dragging) {
+        const piece = drag.piece;
+        const sourceX = piece.posX;
+        const sourceY = piece.posY;
+        myBoard.draw(ctx, lightColor, darkColor, highlightColor, checkColor, piece);
+
+        const rect = canvas.getBoundingClientRect();
+        const screenX = (drag.clientX - rect.left - drag.grabOffsetX - myBoard.posX) / myBoard.tileSize;
+        const screenY = (drag.clientY - rect.top - drag.grabOffsetY - myBoard.posY) / myBoard.tileSize;
+        const pieceX = myBoard.clientColor === "black" ? screenX : myBoard.sizeX - 1 - screenX;
+        const pieceY = myBoard.clientColor === "black" ? screenY : myBoard.sizeY - 1 - screenY;
+
+        ctx.save();
+        ctx.globalAlpha = 0.9;
+        piece.posX = pieceX;
+        piece.posY = pieceY;
+        try {
+            piece.draw(
+                ctx,
+                myBoard.tileSize,
+                lightColor,
+                darkColor,
+                myBoard.clientColor,
+                myBoard.sizeX,
+                myBoard.sizeY,
+                myBoard.posX,
+                myBoard.posY,
+                myBoard.tileSize
+            );
+        } finally {
+            piece.posX = sourceX;
+            piece.posY = sourceY;
+            ctx.restore();
+        }
+    } else {
+        myBoard.draw(ctx, lightColor, darkColor, highlightColor, checkColor);
+    }
 
     requestAnimationFrame(animate);
+}
+
+function updateTurnIndicator() {
+    if (!connected || !myBoard.gameStarted) {
+        turnIndicator.hidden = true;
+        canvas.classList.remove("turn-white", "turn-black");
+        displayedTurn = null;
+        displayedTurnColor = null;
+        return;
+    }
+
+    const turn = myBoard.turn === 1 ? "white" : "black";
+    const color = turn === "white" ? colorPickerLight.value : colorPickerDark.value;
+    if (turn === displayedTurn && color === displayedTurnColor) return;
+
+    displayedTurn = turn;
+    displayedTurnColor = color;
+    turnIndicator.textContent = `${turn.toUpperCase()} TO MOVE`;
+    turnIndicator.style.setProperty("--turn-color", color);
+    turnIndicator.style.setProperty("--turn-glow", hexToRgba(color, 0.5));
+    turnIndicator.hidden = false;
+
+    canvas.classList.remove("turn-white", "turn-black");
+    canvas.classList.add(`turn-${turn}`);
+    canvas.style.setProperty("--turn-color", color);
+    canvas.style.setProperty("--turn-glow", hexToRgba(color, 0.62));
 }
 
 /**

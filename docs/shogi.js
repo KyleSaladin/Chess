@@ -205,6 +205,7 @@ export class ShogiGame extends ChessLikeGame {
         this.moves = [];
         this.turn *= -1;
         if (typeof this.onDrop === "function") this.onDrop(capturedPiece);
+        this._notifyMove(this.previousMove, false);
         this.detectCheckmate(this.previousMove);
         return true;
     }
@@ -226,6 +227,7 @@ export class ShogiGame extends ChessLikeGame {
         }
         this.turn *= -1;
         this.previousMove = move[0];
+        this._notifyMove(this.previousMove, false);
         this.detectCheckmate(this.previousMove);
     }
 

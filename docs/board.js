@@ -20,9 +20,9 @@ export class Board {
      * Main draw function - renders board, highlights, and pieces
      * Called every frame in the animation loop
      */
-    draw(ctx, lightColor, darkColor, highlightColor) {
+    draw(ctx, lightColor, darkColor, highlightColor, checkColor, checkedKingSquares = []) {
         this.drawBoard(ctx, lightColor, darkColor);
-        this.drawBoardHighlights(ctx, highlightColor);
+        this.drawBoardHighlights(ctx, highlightColor, checkColor, checkedKingSquares);
     }
 
     /**
@@ -48,7 +48,7 @@ export class Board {
     /**
      * Draws highlights for previous move and available moves
      */
-    drawBoardHighlights(ctx, highlightColor) {
+    drawBoardHighlights(ctx, highlightColor, checkColor, checkedKingSquares = []) {
         ctx.fillStyle = highlightColor;
 
         // Highlight previous move (both from and to squares)
@@ -61,6 +61,13 @@ export class Board {
         for (const move of this.moves) {
             if (move) {
                 this.drawHighlight(ctx, move[0], move[1]);
+            }
+        }
+
+        if (checkColor && checkedKingSquares.length > 0) {
+            ctx.fillStyle = checkColor;
+            for (const [x, y] of checkedKingSquares) {
+                this.drawHighlight(ctx, x, y);
             }
         }
     }
@@ -87,10 +94,10 @@ export class Board {
     /**
      * Draws all pieces on the board
      */
-    drawPieces(pieces, ctx, lightColor, darkColor) {
+    drawPieces(pieces, ctx, lightColor, darkColor, excludedPiece = null) {
         for (const row of pieces) {
             for (const piece of row) {
-                if (piece != null) {
+                if (piece != null && piece !== excludedPiece) {
                     piece.draw(
                         ctx,
                         this.tileSize,

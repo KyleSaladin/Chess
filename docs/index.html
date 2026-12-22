@@ -2,11 +2,11 @@
 <html lang="en">
 
 <head>
-    <title>PowChess - Custom Chess Variant</title>
+    <title>Chess Variants | Playbook</title>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="index,follow" />
-    <meta name="generator" content="GrapesJS Studio" />
+    <meta name="description" content="An experimental chess room for familiar pieces and unfamiliar rules." />
     <link rel="stylesheet" href="Style.css" />
 </head>
 
@@ -14,9 +14,9 @@
     <!-- Variant selection overlay -->
     <div id="variantOverlay">
         <div class="room-box variant-box">
-        <div class="panel-eyebrow"><span class="brand-mark" aria-hidden="true">CV</span><span>CHESS VARIANTS <small>PLAYBOOK / 01</small></span></div>
-        <h1 id="ibuwk"><span class="heading-kicker">RULESET INDEX</span>Choose a <em>variant.</em></h1>
-        <p class="panel-intro">Familiar pieces. Unfamiliar permissions.</p>
+        <div class="panel-eyebrow"><span class="brand-mark" aria-hidden="true">CV</span><span>BOARD_LAB <small>BUILD 01 / RULESET INDEX</small></span></div>
+        <h1 id="ibuwk"><span class="heading-kicker">RULESET INDEX</span>Select a ruleset.</h1>
+        <p class="panel-intro">Configure a board. Then break the rules.</p>
 
             <!-- Variant dropdown -->
             <div class="variant-selector">
@@ -25,7 +25,7 @@
                 <span class="arrow" id="VariantArrow" aria-hidden="true"></span>
             </button>
             <ul class="variant-list" id="VariantList" role="listbox" aria-label="Chess variants">
-                <li data-variant="Chess" role="option" tabindex="0">Chess</li>
+                <li data-variant="Chess" role="option" aria-selected="true" tabindex="0">Chess</li>
                 <li data-variant="PowChess" role="option" tabindex="0">Pow Chess</li>
                 <li data-variant="Shogi" role="option" tabindex="0">Shogi</li>
                 <li data-variant="CannibalChess1" role="option" tabindex="0">Cannibal Chess +1</li>
@@ -45,16 +45,20 @@
     <!-- Room selection overlay -->
     <div id="roomOverlay">
         <div class="room-box room-choice">
-            <div class="panel-eyebrow"><span class="brand-mark" aria-hidden="true">CV</span><span>CHESS VARIANTS <small>TABLE SETUP</small></span></div>
+            <div class="panel-eyebrow"><span class="brand-mark" aria-hidden="true">CV</span><span>BOARD_LAB <small>SESSION CONFIG</small></span></div>
             <h1 id="VariantLabel"></h1>
             <p class="panel-intro">Choose how you want to play.</p>
             <button type="button" id="SinglePlayerButton">Local play</button>
             <div class="choice-divider"><span>OR PLAY THE COMPUTER</span></div>
             <button type="button" id="AIButton">Play against AI</button>
+            <div class="choice-divider"><span>OR FIND A PLAYER</span></div>
+            <button type="button" id="FindMatchButton">Find a player</button>
+            <p id="MatchmakingStatus" class="matchmaking-status" role="status" aria-live="polite" hidden></p>
+            <button type="button" id="CancelMatchmakingButton" hidden>Cancel search</button>
             <div class="choice-divider"><span>OR JOIN A ROOM</span></div>
-            <label class="field-label" for="JoinRoomInput">ROOM CODE</label>
+            <label class="field-label" for="JoinRoomInput">CREATE OR JOIN BY ROOM CODE</label>
             <input type="text" id="JoinRoomInput" placeholder="Enter room code" />
-            <button type="button" id="JoinRoomButton">Join room</button>
+            <button type="button" id="JoinRoomButton">Create / join room</button>
         </div>
     </div>
 
@@ -80,13 +84,16 @@
     <canvas id="MainCanvas">
         Your browser doesn't support HTML5 Canvas
     </canvas>
+    <div id="TurnIndicator" class="turn-indicator" aria-live="polite" hidden></div>
 
     <!-- Captured pieces panels (positioned relative to the board via JS) -->
     <div id="CapturedByBlackPanel" class="captured-panel vertical">
+        <span class="panel-label">BLACK HAND</span>
         <div class="captured-icons" id="CapturedByBlackIcons"></div>
     </div>
 
     <div id="CapturedByWhitePanel" class="captured-panel vertical">
+        <span class="panel-label">WHITE HAND</span>
         <div class="captured-icons" id="CapturedByWhiteIcons"></div>
     </div>
 
@@ -104,8 +111,16 @@
                 <input type="color" id="ColorPickerDark" value="#93ED96" />
             </div>
             <div class="color-control">
-                <label>Highlights:</label>
+                <label for="ColorPickerHighlight">Move Highlights:</label>
                 <input type="color" id="ColorPickerHighlight" value="#5C26B6" />
+            </div>
+            <div class="color-control">
+                <label for="ColorPickerCheck">Check:</label>
+                <input type="color" id="ColorPickerCheck" value="#E54848" />
+            </div>
+            <div class="color-control sound-control">
+                <label for="SoundEffectsToggle">Sound effects:</label>
+                <input type="checkbox" id="SoundEffectsToggle" checked />
             </div>
         </div>
     </div>

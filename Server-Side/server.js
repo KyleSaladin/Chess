@@ -1,6 +1,7 @@
 import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
+import { randomUUID } from 'node:crypto';
 
 const app = express();
 
@@ -16,8 +17,54 @@ const io = new Server(server, {
     }
 });
 
+const supportedVariants = new Set([
+    "Chess",
+    "PowChess",
+    "Shogi",
+    "CannibalChess1",
+    "CannibalChess3",
+    "NopeChess1",
+    "NopeChess3"
+]);
+const waitingPlayers = new Map();
+
+function removeFromMatchmaking(socket) {
+    const variant = socket.data.matchmakingVariant;
+    if (!variant) return;
+
+    const queue = waitingPlayers.get(variant);
+    if (queue) {
+        const index = queue.indexOf(socket.id);
+        if (index !== -1) queue.splice(index, 1);
+        if (queue.length === 0) waitingPlayers.delete(variant);
+    }
+
+    socket.data.matchmakingVariant = null;
+}
+
+async function pairPlayers(whitePlayer, blackPlayer, variant) {
+    const roomId = `match-${variant}-${randomUUID()}`;
+    whitePlayer.data.roomId = roomId;
+    whitePlayer.data.color = "white";
+    blackPlayer.data.roomId = roomId;
+    blackPlayer.data.color = "black";
+
+    await Promise.all([
+        whitePlayer.join(roomId),
+        blackPlayer.join(roomId)
+    ]);
+
+    whitePlayer.emit("assignColor", "white");
+    blackPlayer.emit("assignColor", "black");
+    whitePlayer.emit("matchFound", { variant });
+    blackPlayer.emit("matchFound", { variant });
+    io.to(roomId).emit("startGame");
+    io.to(roomId).emit("requestBoardPosition");
+}
+
 io.on("connection", (socket) => {
     socket.on("joinRoom", (roomId) => {
+        removeFromMatchmaking(socket);
         socket.join(roomId);
         socket.data.roomId = roomId;
 
@@ -44,6 +91,55 @@ io.on("connection", (socket) => {
         console.log("A user connected");
     });
 
+    socket.on("findMatch", async (variant) => {
+        if (socket.data.roomId) {
+            socket.emit("matchmakingError", "Leave your current room before searching.");
+            return;
+        }
+        if (typeof variant !== "string" || !supportedVariants.has(variant)) {
+            socket.emit("matchmakingError", "That game variant is not available for matchmaking.");
+            return;
+        }
+
+        removeFromMatchmaking(socket);
+        const queue = waitingPlayers.get(variant) || [];
+        let opponent = null;
+
+        while (queue.length > 0 && !opponent) {
+            const waitingSocketId = queue.shift();
+            const candidate = io.sockets.sockets.get(waitingSocketId);
+            if (candidate?.connected &&
+                candidate.data.matchmakingVariant === variant &&
+                !candidate.data.roomId) {
+                opponent = candidate;
+                candidate.data.matchmakingVariant = null;
+            }
+        }
+
+        if (queue.length === 0) {
+            waitingPlayers.delete(variant);
+        } else {
+            waitingPlayers.set(variant, queue);
+        }
+
+        if (opponent) {
+            socket.data.matchmakingVariant = null;
+            await pairPlayers(opponent, socket, variant);
+            return;
+        }
+
+        const waitingQueue = waitingPlayers.get(variant) || [];
+        waitingQueue.push(socket.id);
+        waitingPlayers.set(variant, waitingQueue);
+        socket.data.matchmakingVariant = variant;
+        socket.emit("matchmakingWaiting", { variant });
+    });
+
+    socket.on("cancelMatchmaking", () => {
+        removeFromMatchmaking(socket);
+        socket.emit("matchmakingCancelled");
+    });
+
     socket.on("move", (data) => {
         if (!socket.data.roomId) return;
         socket.to(socket.data.roomId).emit("updateBoard", data);
@@ -59,6 +155,8 @@ io.on("connection", (socket) => {
     });
 
     socket.on("disconnect", () => {
+        removeFromMatchmaking(socket);
+
         const roomId = socket.data.roomId;
         const color = socket.data.color;
 
